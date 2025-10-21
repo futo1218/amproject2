@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON スケジュール帳</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --neon-pink: #ff00ff;
+            --neon-blue: #00ffff;
+            --neon-green: #39ff14;
+            --neon-yellow: #fff000;
+            --bg-dark: #10002b;
+            --card-bg: #240046;
+            --card-border: #7b2cbf;
+        }
+
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: var(--bg-dark);
+            color: #f8f9fa;
+            background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.05) 1px, transparent 0);
+            background-size: 20px 20px;
+        }
+
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        
+        @keyframes neon-glow {
+            from { text-shadow: 0 0 5px #fff, 0 0 10px var(--neon-pink), 0 0 15px var(--neon-pink); }
+            to { text-shadow: 0 0 10px #fff, 0 0 20px var(--neon-pink), 0 0 30px var(--neon-pink); }
+        }
+
+        .neon-text {
+            animation: neon-glow 1.s ease-in-out infinite alternate;
+            color: #fff;
+        }
+
+        .game-card {
+            background-color: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 1rem;
+            box-shadow: 0 0 15px rgba(123, 44, 191, 0.5), inset 0 0 10px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .event-dot { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 4px; }
+        .event-school { background-color: #3b82f6; box-shadow: 0 0 5px #3b82f6; }
+        .event-baito { background-color: #16a34a; box-shadow: 0 0 5px #16a34a; }
+        .event-ryoyukai { background-color: #c026d3; box-shadow: 0 0 5px #c026d3; }
+        .event-circle { background-color: #eab308; box-shadow: 0 0 5px #eab308; }
+        .event-private { background-color: #f97316; box-shadow: 0 0 5px #f97316; }
+        .event-other { background-color: #6b7280; box-shadow: 0 0 5px #6b7280; }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e1e1e; }
+        ::-webkit-scrollbar-thumb { background: var(--neon-pink); border-radius: 4px; box-shadow: 0 0 5px var(--neon-pink); }
+
+        /* Modal styles */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.7); }
+        .modal-content {
+            background-color: var(--bg-dark); margin: 5% auto; padding: 24px; border: 2px solid var(--neon-blue);
+            box-shadow: 0 0 20px var(--neon-blue); width: 90%; max-width: 600px; border-radius: 1rem;
+        }
+        
+        /* Form elements */
+        input[type="text"], input[type="number"], input[type="date"], input[type="time"], select, textarea {
+            background-color: rgba(0,0,0,0.5); border: 1px solid var(--card-border); color: #fff;
+            border-radius: 0.5rem; transition: all 0.3s ease;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--neon-yellow); box-shadow: 0 0 10px var(--neon-yellow); }
+
+        /* Button styles */
+        .btn { border-radius: 0.75rem; font-weight: bold; text-transform: uppercase; transition: all 0.3s ease; transform-style: preserve-3d; }
+        .btn-primary { background-color: var(--neon-pink); color: #fff; border: 2px solid var(--neon-pink); box-shadow: 0 0 10px var(--neon-pink), inset 0 2px 5px rgba(255,255,255,0.3); }
+        .btn-primary:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 5px 20px var(--neon-pink); }
+        .btn-secondary { background-color: transparent; color: var(--neon-blue); border: 2px solid var(--neon-blue); box-shadow: 0 0 10px var(--neon-blue); }
+        .btn-secondary:hover { background-color: var(--neon-blue); color: var(--bg-dark); }
+        .btn-danger { background-color: transparent; color: #ff4d4d; border: 2px solid #ff4d4d; box-shadow: 0 0 10px #ff4d4d; }
+        .btn-danger:hover { background-color: #ff4d4d; color: #fff; }
+        
+        /* Money Animation Styles */
+        @keyframes coin-fall { 0% { transform: translateY(110vh) scale(0.7); opacity: 0; } 30%, 70% { opacity: 1; } 100% { transform: translateY(-50px) scale(1.2); opacity: 0; } }
+        .coin-animation { animation: coin-fall 1.8s cubic-bezier(0.5, 0, 0.8, 1) forwards; color: var(--neon-yellow); text-shadow: 0 0 8px var(--neon-yellow); }
+        @keyframes bill-fly { 0% { transform: translate(0, 0) rotate(0deg) scale(1.2); opacity: 1; } 100% { transform: translate(-100vw, -50vh) rotate(-360deg) scale(0); opacity: 0; } }
+        .bill-animation { animation: bill-fly 2s ease-out forwards; color: var(--neon-pink); text-shadow: 0 0 8px var(--neon-pink); }
+        
+        /* Mic Button Styles */
+        .mic-listening { background-color: var(--neon-pink); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 0, 255, 0.7); } 70% { box-shadow: 0 0 0 20px rgba(255, 0, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 0, 255, 0); } }
+    
+        /* Custom Range Scroller */
+        #weekScroller { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; background: rgba(0,0,0,0.4); border-radius: 5px; outline: none; }
+        #weekScroller::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 25px; height: 25px; background: var(--neon-pink); border-radius: 50%; cursor: pointer; box-shadow: 0 0 15px var(--neon-pink); }
+        #weekScroller::-moz-range-thumb { width: 25px; height: 25px; background: var(--neon-pink); border-radius: 50%; cursor: pointer; box-shadow: 0 0 15px var(--neon-pink); }
+
+        /* Bulk Add Calendar Styles */
+        .bulk-calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .bulk-day { text-align: center; padding: 8px 4px; border-radius: 8px; cursor: pointer; transition: background-color 0.2s; border: 1px solid transparent; }
+        .bulk-day:hover { background-color: rgba(123, 44, 191, 0.3); }
+        .bulk-day.selected { background-color: var(--neon-pink); color: white; font-weight: bold; border-color: var(--neon-pink); box-shadow: 0 0 10px var(--neon-pink); }
+        .bulk-day.empty { cursor: default; }
+        .bulk-day.empty:hover { background-color: transparent; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <!-- Animation Container -->
+    <div id="animation-container" class="fixed top-0 left-0 w-full h-full pointer-events-none z-[2000] overflow-hidden"></div>
+
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Left Column: Week View -->
+        <div class="lg:col-span-2 game-card p-6 h-[85vh]">
+            <!-- Week Header -->
+            <div class="flex justify-between items-center mb-2 pb-2 border-b-2 border-purple-800">
+                <button id="prevWeek" class="btn btn-secondary px-4 py-2 text-lg"><i class="fas fa-chevron-left mr-2"></i>前の週</button>
+                <div class="text-center">
+                    <h2 id="weekRange" class="text-2xl font-orbitron neon-text"></h2>
+                </div>
+                <button id="nextWeek" class="btn btn-secondary px-4 py-2 text-lg">次の週<i class="fas fa-chevron-right ml-2"></i></button>
+            </div>
+             <div class="text-center mb-4 space-y-3">
+                <div class="flex justify-center items-center gap-4">
+                    <button id="goToday" class="btn btn-secondary py-2 px-6">今週</button>
+                    <button id="bulkAddBtn" class="btn btn-primary py-2 px-6"><i class="fas fa-bolt mr-2"></i>ぶちこみモード</button>
+                </div>
+                 <input type="range" id="weekScroller" class="w-full">
+            </div>
+
+            <!-- Week Content Grid -->
+            <div id="weekViewGrid" class="grid grid-cols-7 gap-2 flex-grow overflow-hidden">
+                 <!-- Day columns will be dynamically inserted here -->
+            </div>
+            
+            <!-- Add Event Button -->
+            <div class="mt-auto pt-4 text-center">
+                 <button id="addEventBtn" class="btn btn-primary py-3 px-8 w-full md:w-auto text-lg"><i class="fas fa-plus mr-2"></i>予定・収支を追加</button>
+            </div>
+        </div>
+
+        <!-- Right Column: Dashboard -->
+        <div class="game-card p-6 space-y-6">
+             <!-- Financial Summary -->
+            <div>
+                <h3 class="text-2xl font-bold font-orbitron text-center mb-4" style="color: var(--neon-yellow); text-shadow: 0 0 8px var(--neon-yellow);">今月のサマリー</h3>
+                <div class="bg-black bg-opacity-30 p-4 rounded-xl space-y-3">
+                    <div class="flex justify-between items-center text-lg"><span class="text-gray-300">収入合計:</span><span id="totalIncome" class="font-bold text-green-400">¥0</span></div>
+                    <div class="flex justify-between items-center text-lg"><span class="text-gray-300">支出合計:</span><span id="totalExpense" class="font-bold text-red-400">¥0</span></div>
+                    <hr class="border-gray-600">
+                    <div class="flex justify-between items-center text-xl"><span class="font-bold">残高:</span><span id="balance" class="font-bold text-blue-400">¥0</span></div>
+                </div>
+                <div class="mt-4 bg-black bg-opacity-30 p-4 rounded-xl">
+                    <label for="baitoHourlyRate" class="block text-sm font-medium text-gray-300">バイト時給設定 (円/時)</label>
+                    <input type="number" id="baitoHourlyRate" class="w-full mt-1 p-2" placeholder="例: 1200">
+                    <div class="text-green-400 mt-2 text-center">
+                        <span class="text-lg">今月の予測給料: </span><span id="estimatedSalary" class="font-bold text-xl">¥0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- To-Do List -->
+            <div>
+                <h3 class="text-xl font-bold font-orbitron text-center mb-4" style="color: var(--neon-green); text-shadow: 0 0 8px var(--neon-green);">ToDoリスト</h3>
+                <div class="flex mb-3">
+                    <input type="text" id="todoInput" class="w-full p-2" placeholder="新しいタスクを追加">
+                    <button id="addTodoBtn" class="bg-green-500 text-white px-4 rounded-r-lg hover:bg-green-600 transition-colors" style="box-shadow: 0 0 8px var(--neon-green);"><i class="fas fa-plus"></i></button>
+                </div>
+                <ul id="todoList" class="space-y-2 max-h-48 overflow-y-auto pr-2"></ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for adding/editing events and transactions -->
+    <div id="eventModal" class="modal">
+        <div class="modal-content">
+            <h3 id="modalTitle" class="text-2xl font-bold mb-6 font-orbitron text-center neon-text">新しい予定・収支</h3>
+            <form id="eventForm">
+                <input type="hidden" id="entryId">
+                <div class="mb-4">
+                    <label class="block text-gray-300 mb-2">種類</label>
+                    <div class="flex">
+                        <label class="mr-4"><input type="radio" name="entryType" value="event" checked class="mr-1">予定</label>
+                        <label><input type="radio" name="entryType" value="transaction" class="mr-1">収支</label>
+                    </div>
+                </div>
+
+                <div id="eventFields">
+                    <div class="mb-4"><label for="eventTitle" class="block text-gray-300">タイトル</label><input type="text" id="eventTitle" class="w-full mt-1 p-2"></div>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div><label for="eventDate" class="block text-gray-300">日付</label><input type="date" id="eventDate" class="w-full mt-1 p-2"></div>
+                        <div>
+                            <label for="eventCategory" class="block text-gray-300">カテゴリー</label>
+                            <select id="eventCategory" class="w-full mt-1 p-2">
+                                <option value="school">学校</option><option value="baito">バイト</option><option value="ryoyukai">寮友会</option><option value="circle">サークル</option><option value="private">プライベート</option><option value="other">その他</option>
+                            </select>
+                        </div>
+                    </div>
+                     <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div><label for="startTime" class="block text-gray-300">開始時間</label><input type="time" id="startTime" class="w-full mt-1 p-2"></div>
+                        <div><label for="endTime" class="block text-gray-300">終了時間</label><input type="time" id="endTime" class="w-full mt-1 p-2"></div>
+                    </div>
+                </div>
+
+                <div id="transactionFields" class="hidden">
+                    <div class="mb-4"><label for="transactionAmount" class="block text-gray-300">金額</label><input type="number" id="transactionAmount" class="w-full mt-1 p-2" placeholder="支出はマイナスで入力 (例: -1000)"></div>
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div><label for="transactionDate" class="block text-gray-300">日付</label><input type="date" id="transactionDate" class="w-full mt-1 p-2"></div>
+                        <div>
+                            <label for="transactionCategory" class="block text-gray-300">カテゴリー</label>
+                            <select id="transactionCategory" class="w-full mt-1 p-2">
+                                <option value="income-salary">給料</option><option value="income-other">その他収入</option><option value="expense-food">食費</option><option value="expense-transport">交通費</option><option value="expense-social">交際費</option><option value="expense-hobby">趣味</option><option value="expense-utility">固定費</option><option value="expense-other">その他支出</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end mt-8 space-x-3">
+                    <button type="button" id="deleteEntry" class="btn btn-danger py-2 px-4 hidden">削除</button>
+                    <button type="button" id="closeModal" class="btn btn-secondary py-2 px-4">キャンセル</button>
+                    <button type="submit" class="btn btn-primary py-2 px-4">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Bulk Add -->
+    <div id="bulkAddModal" class="modal">
+        <div class="modal-content">
+            <h3 class="text-2xl font-bold mb-4 font-orbitron text-center" style="color: var(--neon-green); text-shadow: 0 0 8px var(--neon-green);">予定ぶちこみモード</h3>
+            <p class="text-sm text-gray-400 mb-4 text-center">カレンダーで日付を複数選択し、下のフォームで予定内容を入力してください。</p>
+            
+            <div class="bg-black bg-opacity-30 p-4 rounded-lg mb-4">
+                <div class="flex justify-between items-center mb-2">
+                    <button type="button" id="bulkPrevMonth" class="text-gray-400 hover:text-white p-2 rounded-full transition-colors"><i class="fas fa-chevron-left"></i></button>
+                    <h4 id="bulkMonthYear" class="text-lg font-bold font-orbitron"></h4>
+                    <button type="button" id="bulkNextMonth" class="text-gray-400 hover:text-white p-2 rounded-full transition-colors"><i class="fas fa-chevron-right"></i></button>
+                </div>
+                 <div class="grid grid-cols-7 text-xs text-center text-gray-400 mb-2">
+                    <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+                </div>
+                <div id="bulkCalendarGrid" class="bulk-calendar-grid"></div>
+            </div>
+            
+            <form id="bulkAddForm">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div> <label for="bulkTitle" class="block text-gray-300 mb-1 text-sm">タイトル</label> <input type="text" id="bulkTitle" class="w-full p-2" required> </div>
+                    <div> <label for="bulkCategory" class="block text-gray-300 mb-1 text-sm">カテゴリー</label> <select id="bulkCategory" class="w-full p-2"> <option value="school">学校</option><option value="baito">バイト</option><option value="ryoyukai">寮友会</option><option value="circle">サークル</option><option value="private">プライベート</option><option value="other">その他</option> </select> </div>
+                    <div> <label for="bulkStartTime" class="block text-gray-300 mb-1 text-sm">開始時間</label> <input type="time" id="bulkStartTime" class="w-full p-2"> </div>
+                    <div> <label for="bulkEndTime" class="block text-gray-300 mb-1 text-sm">終了時間</label> <input type="time" id="bulkEndTime" class="w-full p-2"> </div>
+                </div>
+                <div class="flex justify-end mt-6 space-x-3">
+                    <button type="button" id="closeBulkModal" class="btn btn-secondary py-2 px-4">キャンセル</button>
+                    <button type="submit" class="btn btn-primary py-2 px-4">選択した日付に一括登録</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Day View -->
+    <div id="dayViewModal" class="modal">
+        <div class="modal-content">
+            <h3 id="dayViewTitle" class="text-2xl font-bold mb-6 font-orbitron text-center" style="color: var(--neon-blue); text-shadow: 0 0 8px var(--neon-blue);"></h3>
+            <div id="dayViewContent" class="space-y-3 max-h-96 overflow-y-auto pr-2 bg-black bg-opacity-20 p-4 rounded-lg">
+                <!-- Entries will be dynamically inserted here -->
+            </div>
+            <div class="flex justify-between items-center mt-8">
+                <button type="button" id="closeDayViewModal" class="btn btn-secondary py-2 px-4">閉じる</button>
+                <button type="button" id="addNewEntryFromDayView" class="btn btn-primary py-2 px-4"><i class="fas fa-plus mr-2"></i>この日に予定を追加</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Voice Recognition Button -->
+    <button id="micBtn" class="fixed bottom-8 right-8 w-16 h-16 rounded-full bg-blue-500 text-white flex items-center justify-center text-2xl shadow-lg z-50 transition-transform transform hover:scale-110"><i class="fas fa-microphone"></i></button>
+
+    <!-- Notification Area -->
+    <div id="notification" class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg z-[2100] opacity-0 transition-opacity duration-300 pointer-events-none"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const weekRangeEl = document.getElementById('weekRange');
+            const weekViewGridEl = document.getElementById('weekViewGrid');
+            const prevWeekBtn = document.getElementById('prevWeek');
+            const nextWeekBtn = document.getElementById('nextWeek');
+            const goTodayBtn = document.getElementById('goToday');
+            const weekScroller = document.getElementById('weekScroller');
+
+            const eventModal = document.getElementById('eventModal');
+            const addEventBtn = document.getElementById('addEventBtn');
+            const closeModalBtn = document.getElementById('closeModal');
+            const eventForm = document.getElementById('eventForm');
+            const modalTitle = document.getElementById('modalTitle');
+            const deleteEntryBtn = document.getElementById('deleteEntry');
+
+            const bulkAddModal = document.getElementById('bulkAddModal');
+            const bulkAddBtn = document.getElementById('bulkAddBtn');
+            const closeBulkModalBtn = document.getElementById('closeBulkModal');
+            const bulkAddForm = document.getElementById('bulkAddForm');
+            
+            const dayViewModal = document.getElementById('dayViewModal');
+            const dayViewTitle = document.getElementById('dayViewTitle');
+            const dayViewContent = document.getElementById('dayViewContent');
+            const closeDayViewModalBtn = document.getElementById('closeDayViewModal');
+            const addNewEntryFromDayViewBtn = document.getElementById('addNewEntryFromDayView');
+
+            const entryTypeRadios = document.getElementsByName('entryType');
+            const eventFields = document.getElementById('eventFields');
+            const transactionFields = document.getElementById('transactionFields');
+            
+            const totalIncomeEl = document.getElementById('totalIncome');
+            const totalExpenseEl = document.getElementById('totalExpense');
+            const balanceEl = document.getElementById('balance');
+            const hourlyRateInput = document.getElementById('baitoHourlyRate');
+            const estimatedSalaryEl = document.getElementById('estimatedSalary');
+
+            const todoInput = document.getElementById('todoInput');
+            const addTodoBtn = document.getElementById('addTodoBtn');
+            const todoList = document.getElementById('todoList');
+            
+            let selectedDate = new Date();
+            let entries = JSON.parse(localStorage.getItem('scheduleEntriesV2')) || [];
+            let todos = JSON.parse(localStorage.getItem('todosV2')) || [];
+            let hourlyRate = localStorage.getItem('hourlyRateV2') || 1200;
+            hourlyRateInput.value = hourlyRate;
+            let currentDayViewDate = null; 
+
+            const TOTAL_WEEKS = 208;
+            const INITIAL_WEEK = 104;
+            const scrollerBaseDate = new Date();
+            scrollerBaseDate.setDate(scrollerBaseDate.getDate() - (INITIAL_WEEK * 7));
+            weekScroller.min = 0;
+            weekScroller.max = TOTAL_WEEKS;
+            
+            function updateScrollerPosition() {
+                const oneDay = 24 * 60 * 60 * 1000;
+                const diffWeeks = Math.round((selectedDate - scrollerBaseDate) / (oneDay * 7));
+                weekScroller.value = diffWeeks;
+            }
+
+            function toYYYYMMDD(date) {
+                return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            }
+            
+            const playMoneyAnimation = (type) => {
+                const container = document.getElementById('animation-container');
+                const rect = document.getElementById('balance').getBoundingClientRect();
+                for (let i = 0; i < 15; i++) {
+                    const icon = document.createElement('div');
+                    icon.classList.add('absolute', 'text-3xl');
+                    if (type === 'income') {
+                        icon.innerHTML = '<i class="fas fa-coins"></i>'; icon.classList.add('coin-animation'); icon.style.left = `${Math.random() * 100}vw`; icon.style.animationDelay = `${Math.random() * 0.8}s`; icon.style.animationDuration = `${1 + Math.random()}s`;
+                    } else {
+                        icon.innerHTML = '<i class="fas fa-money-bill-wave"></i>'; icon.classList.add('bill-animation'); icon.style.left = `${rect.left + (Math.random() - 0.5) * 80}px`; icon.style.top = `${rect.top + (Math.random() - 0.5) * 40}px`; icon.style.animationDelay = `${Math.random() * 0.5}s`;
+                    }
+                    container.appendChild(icon);
+                    setTimeout(() => icon.remove(), 2000);
+                }
+            };
+
+            entryTypeRadios.forEach(radio => { radio.addEventListener('change', (e) => { if (e.target.value === 'event') { eventFields.classList.remove('hidden'); transactionFields.classList.add('hidden'); } else { eventFields.classList.add('hidden'); transactionFields.classList.remove('hidden'); } }); });
+
+            const openModal = (date, entry = null) => {
+                eventForm.reset();
+                document.getElementById('entryId').value = '';
+                deleteEntryBtn.classList.add('hidden');
+                const formattedDate = toYYYYMMDD(date);
+                if (entry) {
+                    modalTitle.textContent = '予定・収支の編集';
+                    document.getElementById('entryId').value = entry.id;
+                    deleteEntryBtn.classList.remove('hidden');
+                    if (entry.type === 'event') {
+                        entryTypeRadios[0].checked = true; eventFields.classList.remove('hidden'); transactionFields.classList.add('hidden');
+                        document.getElementById('eventTitle').value = entry.title; document.getElementById('eventDate').value = entry.date; document.getElementById('eventCategory').value = entry.category; document.getElementById('startTime').value = entry.startTime; document.getElementById('endTime').value = entry.endTime;
+                    } else {
+                        entryTypeRadios[1].checked = true; eventFields.classList.add('hidden'); transactionFields.classList.remove('hidden');
+                        document.getElementById('transactionAmount').value = entry.amount; document.getElementById('transactionDate').value = entry.date; document.getElementById('transactionCategory').value = entry.category;
+                    }
+                } else {
+                    modalTitle.textContent = '新しい予定・収支';
+                    entryTypeRadios[0].checked = true; eventFields.classList.remove('hidden'); transactionFields.classList.add('hidden');
+                    document.getElementById('eventDate').value = formattedDate; document.getElementById('transactionDate').value = formattedDate;
+                }
+                eventModal.style.display = 'block';
+            };
+
+            const closeModal = () => eventModal.style.display = 'none';
+
+            addEventBtn.addEventListener('click', () => { const today = new Date(); openModal(today); });
+            closeModalBtn.addEventListener('click', closeModal);
+            
+            const renderWeekView = () => {
+                const startOfWeek = new Date(selectedDate);
+                startOfWeek.setDate(selectedDate.getDate() - selectedDate.getDay());
+                const endOfWeek = new Date(startOfWeek);
+                endOfWeek.setDate(startOfWeek.getDate() + 6);
+                weekRangeEl.textContent = `${startOfWeek.getMonth() + 1}/${startOfWeek.getDate()} - ${endOfWeek.getMonth() + 1}/${endOfWeek.getDate()}`;
+                weekViewGridEl.innerHTML = '';
+
+                for (let i = 0; i < 7; i++) {
+                    const currentDay = new Date(startOfWeek);
+                    currentDay.setDate(startOfWeek.getDate() + i);
+                    const dayColumn = document.createElement('div');
+                    dayColumn.className = 'bg-black bg-opacity-20 rounded-lg p-2 flex flex-col';
+                    const dayOfWeek = ['日', '月', '火', '水', '木', '金', '土'][currentDay.getDay()];
+                    let headerClass = "text-center font-bold mb-2 pb-1 border-b border-purple-800";
+                    if (currentDay.getDay() === 0) headerClass += " text-red-400";
+                    if (currentDay.getDay() === 6) headerClass += " text-blue-400";
+                    
+                    const today = new Date();
+                    if (toYYYYMMDD(currentDay) === toYYYYMMDD(today)) { dayColumn.classList.add('bg-opacity-40', 'border-2', 'border-neon-blue'); }
+                    dayColumn.innerHTML = `<div class="${headerClass}"><p>${currentDay.getDate()}</p><p>${dayOfWeek}</p></div><div class="day-content flex-grow overflow-y-auto space-y-2 pr-1 cursor-pointer"></div>`;
+                    
+                    const dayContentEl = dayColumn.querySelector('.day-content');
+                    const dayEntries = entries.filter(e => toYYYYMMDD(new Date(e.date.replace(/-/g, '/'))) === toYYYYMMDD(currentDay));
+
+                    if (dayEntries.length === 0) { dayContentEl.innerHTML = '<p class="text-gray-600 text-xs text-center pt-4">...</p>'; } else {
+                         dayEntries.sort((a,b) => (a.startTime || '').localeCompare(b.startTime || '')).forEach(entry => {
+                            const entryEl = document.createElement('div');
+                            entryEl.className = 'p-1.5 rounded-md cursor-pointer hover:bg-purple-900 transition-colors bg-black bg-opacity-40 text-xs';
+                            entryEl.dataset.entryId = entry.id;
+                            if(entry.type === 'event') {
+                                entryEl.innerHTML = `<div class="flex items-center"><span class="event-dot event-${entry.category} mr-2 flex-shrink-0"></span><div class="flex-grow overflow-hidden"><p class="font-semibold text-white truncate">${entry.title}</p><p class="text-gray-300">${entry.startTime || ''}</p></div></div>`;
+                            } else {
+                                const amountClass = entry.amount > 0 ? 'text-green-400' : 'text-red-400';
+                                entryEl.innerHTML = `<div class="flex justify-between items-center"><p class="text-white truncate">${getTransactionCategoryName(entry.category)}</p><p class="font-bold ${amountClass} whitespace-nowrap">${entry.amount > 0 ? '+' : ''}${Math.abs(entry.amount).toLocaleString()}</p></div>`;
+                            }
+                            entryEl.addEventListener('click', (e) => { openModal(currentDay, entry); });
+                            dayContentEl.appendChild(entryEl);
+                        });
+                    }
+                    dayContentEl.addEventListener('click', (e) => {
+                        if (e.target === dayContentEl || e.target.parentElement === dayContentEl && e.target.tagName === 'P') {
+                             openDayViewModal(currentDay);
+                        }
+                    });
+                    weekViewGridEl.appendChild(dayColumn);
+                }
+            };
+            
+            const getTransactionCategoryName = (key) => { return {'income-salary': '給料', 'income-other': 'その他収入', 'expense-food': '食費', 'expense-transport': '交通費', 'expense-social': '交際費', 'expense-hobby': '趣味', 'expense-utility': '固定費', 'expense-other': 'その他支出'}[key] || '不明'; };
+            
+            eventForm.addEventListener('submit',e=>{e.preventDefault();const t=document.getElementById('entryId').value,n=document.querySelector('input[name="entryType"]:checked').value;let o;n==='event'?o={id:t||Date.now().toString(),type:'event',title:document.getElementById('eventTitle').value,date:document.getElementById('eventDate').value,category:document.getElementById('eventCategory').value,startTime:document.getElementById('startTime').value,endTime:document.getElementById('endTime').value}:(o={id:t||Date.now().toString(),type:'transaction',amount:parseInt(document.getElementById('transactionAmount').value,10)||0,date:document.getElementById('transactionDate').value,category:document.getElementById('transactionCategory').value},o.amount>0?playMoneyAnimation('income'):o.amount<0&&playMoneyAnimation('expense'));t?entries=entries.map(e=>e.id===t?o:e):entries.push(o);saveAndRerender();closeModal()});
+            deleteEntryBtn.addEventListener('click',()=>{const t=document.getElementById('entryId').value;entries=entries.filter(e=>e.id!==t);saveAndRerender();closeModal()});
+            
+            const updateFinancialSummary=()=>{const t=selectedDate,e=t.getFullYear(),n=t.getMonth(),o=entries.filter(t=>{const o=new Date(t.date.replace(/-/g,'/'));return"event"===t.type&&"baito"===t.category&&o.getFullYear()===e&&o.getMonth()===n&&t.startTime&&t.endTime}),i=o.reduce((t,e)=>{const n=(new Date(`1970-01-01T${e.endTime}`)-new Date(`1970-01-01T${e.startTime}`))/36e5;return t+(n>0?n:0)},0),a=Math.round(i*parseFloat(hourlyRate));estimatedSalaryEl.textContent=`¥${a.toLocaleString()}`;const d=entries.filter(t=>{const o=new Date(t.date.replace(/-/g,'/'));return"transaction"===t.type&&o.getFullYear()===e&&o.getMonth()===n}),l=d.filter(t=>t.amount>0).reduce((t,e)=>t+e.amount,0),r=l+a,s=d.filter(t=>t.amount<0).reduce((t,e)=>t+e.amount,0);totalIncomeEl.textContent=`¥${r.toLocaleString()}`,totalExpenseEl.textContent=`¥${Math.abs(s).toLocaleString()}`,balanceEl.textContent=`¥${(r+s).toLocaleString()}`};
+            hourlyRateInput.addEventListener('change',e=>{hourlyRate=e.target.value;localStorage.setItem('hourlyRateV2',hourlyRate);updateFinancialSummary()});
+            
+            const renderTodos=()=>{todoList.innerHTML='';if(todos.length===0){todoList.innerHTML='<li class="text-gray-400 p-2 text-center">タスクはありません。</li>';return}todos.forEach((t,e)=>{const n=document.createElement('li');n.className=`flex items-center justify-between p-3 rounded-lg ${t.completed?'bg-green-900 bg-opacity-50 text-gray-400':'bg-black bg-opacity-30'}`;n.innerHTML=`<div class="flex items-center"><input type="checkbox" ${t.completed?'checked':''} data-index="${e}" class="mr-3 h-5 w-5 rounded"><span class="${t.completed?'line-through':''}">${t.text}</span></div><button data-index="${e}" class="text-red-500 hover:text-red-400 text-sm delete-todo"><i class="fas fa-trash-alt"></i></button>`;todoList.appendChild(n)})};
+            const addTodo=()=>{if(todoInput.value.trim()){todos.push({text:todoInput.value.trim(),completed:!1});todoInput.value='';saveAndRerenderTodos()}};
+            addTodoBtn.addEventListener('click',addTodo);
+            todoInput.addEventListener('keypress',e=>{if(e.key==='Enter')addTodo()});
+            todoList.addEventListener('click',e=>{const t=e.target;t.type==='checkbox'&&(todos[t.dataset.index].completed=t.checked);t.closest('.delete-todo')&&todos.splice(t.closest('.delete-todo').dataset.index,1);saveAndRerenderTodos()});
+
+            const saveAndRerenderTodos = () => { localStorage.setItem('todosV2', JSON.stringify(todos)); renderTodos(); }
+            const saveAndRerender = () => { localStorage.setItem('scheduleEntriesV2', JSON.stringify(entries)); renderWeekView(); updateFinancialSummary(); updateScrollerPosition(); };
+            
+            prevWeekBtn.addEventListener('click', () => { selectedDate.setDate(selectedDate.getDate() - 7); saveAndRerender(); });
+            nextWeekBtn.addEventListener('click', () => { selectedDate.setDate(selectedDate.getDate() + 7); saveAndRerender(); });
+            goTodayBtn.addEventListener('click', () => { selectedDate = new Date(); saveAndRerender(); });
+            weekScroller.addEventListener('input', (e) => {
+                const newDate = new Date(scrollerBaseDate);
+                newDate.setDate(scrollerBaseDate.getDate() + (parseInt(e.target.value) * 7));
+                selectedDate = newDate;
+                renderWeekView();
+            });
+            weekScroller.addEventListener('change', () => { updateFinancialSummary(); });
+            
+            // --- Bulk Add Modal ---
+            let bulkCalendarDate = new Date(); let selectedBulkDates = [];
+            const bulkMonthYearEl = document.getElementById('bulkMonthYear'); const bulkCalendarGridEl = document.getElementById('bulkCalendarGrid'); const bulkPrevMonthBtn = document.getElementById('bulkPrevMonth'); const bulkNextMonthBtn = document.getElementById('bulkNextMonth');
+            const renderBulkCalendar = () => {
+                bulkCalendarGridEl.innerHTML = ''; const year = bulkCalendarDate.getFullYear(); const month = bulkCalendarDate.getMonth(); bulkMonthYearEl.textContent = `${year} / ${String(month + 1).padStart(2, '0')}`;
+                const firstDayOfMonth = new Date(year, month, 1).getDay(); const daysInMonth = new Date(year, month + 1, 0).getDate();
+                for (let i = 0; i < firstDayOfMonth; i++) { bulkCalendarGridEl.innerHTML += `<div class="bulk-day empty"></div>`; }
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dayEl = document.createElement('div'); dayEl.className = 'bulk-day'; dayEl.textContent = day;
+                    const dateStr = toYYYYMMDD(new Date(year, month, day)); dayEl.dataset.date = dateStr;
+                    if(selectedBulkDates.includes(dateStr)) { dayEl.classList.add('selected'); }
+                    dayEl.addEventListener('click', () => { if(selectedBulkDates.includes(dateStr)) { selectedBulkDates = selectedBulkDates.filter(d => d !== dateStr); dayEl.classList.remove('selected'); } else { selectedBulkDates.push(dateStr); dayEl.classList.add('selected'); } });
+                    bulkCalendarGridEl.appendChild(dayEl);
+                }
+            };
+            bulkPrevMonthBtn.addEventListener('click', () => { bulkCalendarDate.setMonth(bulkCalendarDate.getMonth() - 1); renderBulkCalendar(); });
+            bulkNextMonthBtn.addEventListener('click', () => { bulkCalendarDate.setMonth(bulkCalendarDate.getMonth() + 1); renderBulkCalendar(); });
+            bulkAddBtn.addEventListener('click', () => { bulkCalendarDate = new Date(); selectedBulkDates = []; renderBulkCalendar(); bulkAddModal.style.display = 'block'; });
+            closeBulkModalBtn.addEventListener('click', () => { bulkAddModal.style.display = 'none'; });
+            bulkAddForm.addEventListener('submit', (e) => {
+                e.preventDefault(); if (selectedBulkDates.length === 0) { showNotification('日付を選択してください。', true); return; }
+                const title = document.getElementById('bulkTitle').value; const category = document.getElementById('bulkCategory').value; const startTime = document.getElementById('bulkStartTime').value; const endTime = document.getElementById('bulkEndTime').value;
+                selectedBulkDates.forEach(dateStr => { entries.push({ id: Date.now().toString() + Math.random(), type: 'event', title, date: dateStr, category, startTime, endTime }); });
+                saveAndRerender(); showNotification(`${selectedBulkDates.length}件の予定を一括登録しました。`); bulkAddModal.style.display = 'none';
+            });
+
+            // --- Day View Modal ---
+            const openDayViewModal = (date) => {
+                currentDayViewDate = date;
+                const dayOfWeek = ['日', '月', '火', '水', '木', '金', '土'][date.getDay()];
+                dayViewTitle.textContent = `${date.getMonth() + 1}月${date.getDate()}日 (${dayOfWeek})`;
+                dayViewContent.innerHTML = '';
+                const dayEntries = entries.filter(e => toYYYYMMDD(new Date(e.date.replace(/-/g, '/'))) === toYYYYMMDD(date));
+                if (dayEntries.length === 0) { dayViewContent.innerHTML = '<p class="text-gray-400 text-center py-4">この日の予定や収支はありません。</p>'; } else {
+                    dayEntries.sort((a,b) => (a.startTime || '').localeCompare(b.startTime || '')).forEach(entry => {
+                        const entryEl = document.createElement('div');
+                        entryEl.className = 'p-3 rounded-lg cursor-pointer hover:bg-purple-900 transition-colors bg-black bg-opacity-40';
+                        if(entry.type === 'event') {
+                            entryEl.innerHTML = `<div class="flex items-center"><span class="event-dot event-${entry.category} mr-3 flex-shrink-0" style="width:10px; height:10px;"></span><div class="flex-grow"><p class="font-semibold text-white text-base">${entry.title}</p><p class="text-sm text-gray-300">${entry.startTime || ''}${entry.startTime && entry.endTime ? ' - ' : ''}${entry.endTime || ''}</p></div></div>`;
+                        } else {
+                            const amountClass = entry.amount > 0 ? 'text-green-400' : 'text-red-400';
+                            const sign = entry.amount > 0 ? '+' : '';
+                            entryEl.innerHTML = `<div class="flex justify-between items-center"><div><p class="font-semibold text-white text-base">${getTransactionCategoryName(entry.category)}</p></div><p class="font-bold text-lg ${amountClass}">${sign}¥${Math.abs(entry.amount).toLocaleString()}</p></div>`;
+                        }
+                        entryEl.addEventListener('click', () => { dayViewModal.style.display = 'none'; openModal(date, entry); });
+                        dayViewContent.appendChild(entryEl);
+                    });
+                }
+                dayViewModal.style.display = 'block';
+            };
+            const closeDayViewModal = () => { dayViewModal.style.display = 'none'; };
+            closeDayViewModalBtn.addEventListener('click', closeDayViewModal);
+            addNewEntryFromDayViewBtn.addEventListener('click', () => { closeDayViewModal(); openModal(currentDayViewDate); });
+
+            // --- Window Click Listener for all modals ---
+            window.addEventListener('click', (e) => { 
+                if (e.target == eventModal) closeModal(); 
+                if (e.target == bulkAddModal) bulkAddModal.style.display = 'none';
+                if (e.target == dayViewModal) closeDayViewModal();
+            });
+
+
+            // --- Voice Recognition ---
+            const micBtn=document.getElementById("micBtn"),notification=document.getElementById("notification"),SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition;if(SpeechRecognition){recognition=new SpeechRecognition;recognition.lang="ja-JP";recognition.interimResults=!1;recognition.continuous=!1;const e=e=>{e.preventDefault();try{recognition.start(),micBtn.classList.add("mic-listening"),showNotification("マイクで話してください...",!1,3e3)}catch(e){console.error("Recognition already started.",e)}},t=e=>{e.preventDefault(),recognition.stop(),micBtn.classList.remove("mic-listening")};micBtn.addEventListener("mousedown",e),micBtn.addEventListener("mouseup",t),micBtn.addEventListener("touchstart",e,{passive:!1}),micBtn.addEventListener("touchend",t,{passive:!1}),recognition.onresult=e=>{processVoiceCommand(e.results[e.results.length-1][0].transcript.trim())},recognition.onerror=e=>{console.error("Speech recognition error",e.error),showNotification(`エラー: ${e.error}`,!0),micBtn.classList.remove("mic-listening")},recognition.onend=()=>{micBtn.classList.remove("mic-listening")}}else micBtn.style.display="none",showNotification("お使いのブラウザは音声認識に対応していません。",!0,5e3);
+            function showNotification(e,t=!1,n=3e3){notification.textContent=e,notification.style.backgroundColor=t?"#ef4444":"#374151",notification.style.opacity="1",setTimeout(()=>{notification.style.opacity="0"},n)}function parseDateFromCommand(e){const t=new Date;let n=new Date;if(e.includes("明日")||e.includes("あした"))n.setDate(t.getDate()+1);else if(e.includes("明後日")||e.includes("あさって"))n.setDate(t.getDate()+2);else if(e.includes("今日")||e.includes("きょう"));else{const o=e.match(/(\d{1,2})月(\d{1,2})日/);if(o)n=new Date(t.getFullYear(),parseInt(o[1],10)-1,parseInt(o[2],10));else return null}return n}function parseTimeFromCommand(e){let t="",n="",o="";const c=[{regex:/(\d{1,2})時(\d{1,2})分から(\d{1,2})時(\d{1,2})分/,s:e=>`${String(e[1]).padStart(2,"0")}:${String(e[2]).padStart(2,"0")}`,e:e=>`${String(e[3]).padStart(2,"0")}:${String(e[4]).padStart(2,"0")}`},{regex:/(\d{1,2})時半から(\d{1,2})時半/,s:e=>`${String(e[1]).padStart(2,"0")}:30`,e:e=>`${String(e[2]).padStart(2,"0")}:30`},{regex:/(\d{1,2})時から(\d{1,2})時/,s:e=>`${String(e[1]).padStart(2,"0")}:00`,e:e=>`${String(e[2]).padStart(2,"0")}:00`},{regex:/(\d{1,2})時半/,s:e=>`${String(e[1]).padStart(2,"0")}:30`,e:()=>""},{regex:/(\d{1,2})時/,s:e=>`${String(e[1]).padStart(2,"0")}:00`,e:()=>""}];for(const s of c){const c=e.match(s.regex);if(c){t=s.s(c),n=s.e(c),o=c[0];break}}return{startTime:t,endTime:n,matchedString:o}}
+            function parseEventDetails(e){let t=e,n="private";const o={baito:["バイト"],school:["学校","授業"],ryoyukai:["寮友会"],circle:["サークル"],private:["プライベート","遊び","飲み会"]};let c=!1;for(const s in o){for(const r of o[s])if(e.includes(r)){n=s,t=e.replace(new RegExp(r,"g"),"").trim(),c=!0;break}if(c)break}if(t||(t=({baito:"バイト",school:"学校",ryoyukai:"寮友会",circle:"サークル",private:"プライベート"})[n]||"予定"),!c&&t.length>0)n="private";else if(!c&&0===t.length)n="other";return{inferredTitle:t,category:n}}
+            function processVoiceCommand(e){showNotification(`「${e}」と認識しました。`,!1,2500);const t=e.replace(/[円,えん]/g,""),n=t.match(/[\d０-９]+/);if((e.includes("マイナス")||e.includes("まいなす")||e.includes("-")||e.includes("−")||e.includes("プラス")||e.includes("ぷらす")||e.includes("+"))&&n){const o=n[0].replace(/[０-９]/g,e=>String.fromCharCode(e.charCodeAt(0)-65248)),c=parseInt(o,10);let s;e.includes("マイナス")||e.includes("まいなす")||e.includes("-")||e.includes("−")?(s={id:Date.now().toString(),type:"transaction",amount:-c,date:toYYYYMMDD(selectedDate),category:"expense-other"},e.includes("食費")&&(s.category="expense-food"),entries.push(s),playMoneyAnimation("expense"),setTimeout(()=>showNotification(`支出: ${c.toLocaleString()}円を登録しました。`),500)):(s={id:Date.now().toString(),type:"transaction",amount:c,date:toYYYYMMDD(selectedDate),category:"income-other"},e.includes("給料")&&(s.category="income-salary"),entries.push(s),playMoneyAnimation("income"),setTimeout(()=>showNotification(`収入: ${c.toLocaleString()}円を登録しました。`),500)),saveAndRerender()}else{const r=parseDateFromCommand(e);if(!r)return void setTimeout(()=>showNotification("日付が聞き取れませんでした。「明日」や「10月26日」のように話してください。",!0,4e3),2600);const{startTime:a,endTime:i,matchedString:d}=parseTimeFromCommand(e),l=e.replace(d,""),{inferredTitle:u,category:p}=parseEventDetails(l);if(!u)return void setTimeout(()=>showNotification("予定の内容を聞き取れませんでした。「バイト」や「飲み会」のように話してください。",!0,4e3),2600);const m={id:Date.now().toString(),type:"event",title:u,date:toYYYYMMDD(r),category:p,startTime:a,endTime:i};entries.push(m),selectedDate=r,saveAndRerender();const g=`${r.getMonth()+1}月${r.getDate()}日`;setTimeout(()=>{let e="";a&&i?e=` ${a}～${i}`:a&&(e=` ${a}～`),showNotification(`${g}に「${u}」を登録しました。(${e.trim()})`)},500)}};
+
+            // --- Initial Load ---
+            renderWeekView();
+            renderTodos();
+            updateFinancialSummary();
+            updateScrollerPosition();
+        });
+    </script>
+</body>
+</html>
+
